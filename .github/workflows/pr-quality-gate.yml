@@ -224,12 +224,13 @@ jobs:
 
       - name: Install dependencies
         run: |
-          # setuptools too: `safety check` below scans the whole interpreter,
-          # and the hosted runner's Python toolcache ships a setuptools old
-          # enough to carry advisories (SFTY-20260721-58460 on 79.0.1) that
-          # nothing in requirements.txt controls.
           python -m pip install --upgrade pip setuptools
           pip install -r requirements.txt
+          # Snapshot the fully resolved app dependency set (incl. transitive
+          # deps) *before* installing CI tooling. The safety step scans only
+          # this file, so tooling such as safety's own pinned deps (e.g.
+          # filelock<4.0) can't fail the gate for packages the app never ships.
+          pip freeze > app-deps-frozen.txt
           pip install pytest pytest-cov safety bandit
 
       - name: Security check with bandit
@@ -237,7 +238,7 @@ jobs:
           bandit -r app/ -f json -o bandit-report.json -x venv,data || true
 
       - name: Dependency security check
-        run: safety check
+        run: safety check -r app-deps-frozen.txt
 
       - name: Run tests (if any)
         run: |
